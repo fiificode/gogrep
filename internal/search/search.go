@@ -8,6 +8,13 @@ import (
 	"strings"
 )
 
+// Options holds the search configuration from CLI flags
+type Options struct {
+    CaseInsensitive bool
+    ShowLineNumbers bool
+    Recursive       bool
+}
+
 // Match represents a single line that matched the search pattern
 type Match struct {
     File    string
@@ -16,7 +23,7 @@ type Match struct {
 }
 
 // SearchFile searches for a pattern in a single file and returns all matches
-func SearchFile(filePath, pattern string) ([]Match, error) {
+func SearchFile(filePath, pattern string, opts Options) ([]Match, error) {
     file, err := os.Open(filePath)
     if err != nil {
         return nil, fmt.Errorf("could not open file: %w", err)
@@ -26,11 +33,23 @@ func SearchFile(filePath, pattern string) ([]Match, error) {
     var matches []Match
     lineNum := 0
 
+    // Normalize pattern once if case-insensitive
+    searchPattern := pattern
+    if opts.CaseInsensitive {
+        searchPattern = strings.ToLower(pattern)
+    }
+
     scanner := bufio.NewScanner(file)
     for scanner.Scan() {
         lineNum++
         line := scanner.Text()
-        if strings.Contains(line, pattern) {
+
+        searchLine := line
+        if opts.CaseInsensitive {
+            searchLine = strings.ToLower(line)
+        }
+
+        if strings.Contains(searchLine, searchPattern) {
             matches = append(matches, Match{
                 File:    filePath,
                 LineNum: lineNum,
@@ -47,7 +66,7 @@ func SearchFile(filePath, pattern string) ([]Match, error) {
 }
 
 // SearchDir recursively walks a directory and searches all files for a pattern
-func SearchDir(dirPath, pattern string) ([]Match, error) {
+func SearchDir(dirPath, pattern string, opts Options) ([]Match, error) {
     var allMatches []Match
 
     err := filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
@@ -55,19 +74,16 @@ func SearchDir(dirPath, pattern string) ([]Match, error) {
             return err
         }
 
-        // Skip directories — we only want to search files
         if info.IsDir() {
             return nil
         }
 
-        // Skip binary/hidden files
         if shouldSkip(path) {
             return nil
         }
 
-        matches, err := SearchFile(path, pattern)
+        matches, err := SearchFile(path, pattern, opts)
         if err != nil {
-            // Don't stop the whole walk for one bad file, just warn
             fmt.Fprintf(os.Stderr, "warning: skipping %s: %v\n", path, err)
             return nil
         }
@@ -81,7 +97,6 @@ func SearchDir(dirPath, pattern string) ([]Match, error) {
 
 // shouldSkip returns true for files we don't want to search
 func shouldSkip(path string) bool {
-    // Skip hidden files and common binary extensions
     name := filepath.Base(path)
     if strings.HasPrefix(name, ".") {
         return true
