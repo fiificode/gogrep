@@ -9,14 +9,28 @@ import (
 
 func main() {
     if len(os.Args) < 3 {
-        fmt.Println("Usage: gogrep <pattern> <file>")
+        fmt.Println("Usage: gogrep <pattern> <file|directory>")
         os.Exit(1)
     }
 
     pattern := os.Args[1]
-    filePath := os.Args[2]
+    target := os.Args[2]
 
-    matches, err := search.SearchFile(filePath, pattern)
+    // Check if target is a file or directory
+    info, err := os.Stat(target)
+    if err != nil {
+        fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+        os.Exit(1)
+    }
+
+    var matches []search.Match
+
+    if info.IsDir() {
+        matches, err = search.SearchDir(target, pattern)
+    } else {
+        matches, err = search.SearchFile(target, pattern)
+    }
+
     if err != nil {
         fmt.Fprintf(os.Stderr, "Error: %v\n", err)
         os.Exit(1)
