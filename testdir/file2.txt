@@ -1,2 +1,1 @@
-nothing here
-hello again
+hello from file 2
