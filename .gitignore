@@ -1,0 +1,12 @@
+# Binary output
+bin/
+gogrep
+
+# Go toolchain
+*.test
+*.out
+coverage.html
+
+# OS artifacts
+.DS_Store
+Thumbs.db
